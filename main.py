@@ -181,7 +181,10 @@ def parse_expression(source, x):
             function = SAFE_FUNCTIONS.get(node.func.id)
             if function is None or node.keywords:
                 raise ValueError("使用できない関数呼び出しです。")
-            return function(*(convert(argument) for argument in node.args))
+            try:
+                return function(*(convert(argument) for argument in node.args))
+            except TypeError as error:
+                raise ValueError("関数の引数が正しくありません。") from error
         raise ValueError("使用できない式です。")
 
     expression = convert(tree)
