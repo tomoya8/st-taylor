@@ -35,9 +35,8 @@ def main():
 
     fx = st.sidebar.text_input("関数 $f(x) = $", "x * cos(x)")
     n = st.sidebar.number_input("テイラー展開の次数 $n = $", min_value=1, max_value=20, value=5, step=1)
-    a = st.sidebar.number_input("展開中心 $a$ = ", value=0.0, step=0.1)
-    if a != 0:
-        st.sidebar.warning("展開中心が$a\\ne0$の場合、展開が正しくおこなわれない場合があります。", icon="⚠️")
+    a_input = st.sidebar.number_input("展開中心 $a$ = ", value=0.0, step=0.1)
+    a = sp.Rational(str(a_input))
 
     sp.init_printing(order="rev-lex")
     x = sp.Symbol("x")
@@ -117,8 +116,6 @@ def parse_expression(source, x):
         if isinstance(node, ast.Name):
             if node.id == "x":
                 return x
-            if node.id in SAFE_FUNCTIONS:
-                return SAFE_FUNCTIONS[node.id]
             raise ValueError(f"使用できない名前です: {node.id}")
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             value = convert(node.operand)
@@ -144,7 +141,12 @@ def parse_expression(source, x):
             return function(*(convert(argument) for argument in node.args))
         raise ValueError("使用できない式です。")
 
-    return convert(tree)
+    expression = convert(tree)
+    if not isinstance(expression, sp.Expr):
+        raise ValueError("関数には引数を指定してください。")
+    if expression.free_symbols - {x}:
+        raise ValueError("使用できる変数は x のみです。")
+    return expression
 
 if __name__ == "__main__":
     main()
