@@ -46,6 +46,14 @@ def main():
         st.error(f"関数を解釈できません: {error}")
         st.stop()
     try:
+        center_value = expr.subs(x, a)
+    except (ValueError, TypeError, ZeroDivisionError, OverflowError) as error:
+        st.error(f"展開中心で関数を評価できません: {error}")
+        st.stop()
+    if center_value.is_finite is False or center_value.has(sp.zoo, sp.oo, -sp.oo, sp.nan):
+        st.error(f"展開中心 a={a} で関数が定義されていないため、テイラー展開できません。")
+        st.stop()
+    try:
         taylor = expr.series(x, a, n + 1)
     except (NotImplementedError, ValueError, TypeError, OverflowError, sp.PoleError) as error:
         st.error(f"テイラー展開を計算できません: {error}")
