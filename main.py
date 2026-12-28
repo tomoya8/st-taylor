@@ -10,6 +10,8 @@
 #  modification, is also permitted provided that the above copyright
 #  notice, disclaimer and this condition are retained.
 
+import ast
+
 import streamlit as st
 import sympy as sp
 from spb import plot
@@ -39,8 +41,16 @@ def main():
 
     sp.init_printing(order="rev-lex")
     x = sp.Symbol("x")
-    expr = sp.sympify(fx)
-    taylor = expr.series(x, a, n+1)
+    try:
+        expr = parse_expression(fx, x)
+    except (ValueError, ZeroDivisionError, OverflowError) as error:
+        st.error(f"関数を解釈できません: {error}")
+        st.stop()
+    try:
+        taylor = expr.series(x, a, n + 1)
+    except (NotImplementedError, ValueError, TypeError, OverflowError, sp.PoleError) as error:
+        st.error(f"テイラー展開を計算できません: {error}")
+        st.stop()
 
     st.write("もとの関数:　$f(x)=" + sp.latex(expr) + "$")
     if a != 0:
@@ -50,14 +60,18 @@ def main():
     else:
         st.write("テイラー展開: $\\displaystyle\\bar{f}(x)=" + sp.latex(taylor) + "$")
 
-    p = plot(
-        (expr, f"${sp.latex(expr)}$"),
-        (taylor.removeO(), "Taylor"),
-        (x, -10, 10),
-        markers=[{'args': [a, expr.subs({x: a}), 'ro'], 'ms': 5}],
-        ylim=(-10, 10),
-        show=False
-    )
+    try:
+        p = plot(
+            (expr, f"${sp.latex(expr)}$"),
+            (taylor.removeO(), "Taylor"),
+            (x, -10, 10),
+            markers=[{'args': [a, expr.subs({x: a}), 'ro'], 'ms': 5}],
+            ylim=(-10, 10),
+            show=False
+        )
+    except (NotImplementedError, ValueError, TypeError, ZeroDivisionError, OverflowError) as error:
+        st.error(f"グラフを描画できません: {error}")
+        st.stop()
     st.pyplot(p.fig)
 
 
@@ -66,6 +80,71 @@ def round_expr(expr, num_digits):
     Rounds all numerical terms in a SymPy expression to a specified number of digits.
     """
     return expr.xreplace({n: round(n, num_digits) for n in expr.atoms(sp.Number)})
+
+
+SAFE_FUNCTIONS = {
+    name: getattr(sp, name)
+    for name in (
+        "Abs",
+        "acos",
+        "asin",
+        "atan",
+        "cos",
+        "cosh",
+        "exp",
+        "log",
+        "sin",
+        "sinh",
+        "sqrt",
+        "tan",
+        "tanh",
+    )
+}
+
+
+def parse_expression(source, x):
+    """Parse an arithmetic expression without evaluating arbitrary Python code."""
+    try:
+        tree = ast.parse(source, mode="eval")
+    except SyntaxError as error:
+        raise ValueError("構文が正しくありません。") from error
+
+    def convert(node):
+        if isinstance(node, ast.Expression):
+            return convert(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return sp.Integer(node.value) if isinstance(node.value, int) else sp.Float(node.value)
+        if isinstance(node, ast.Name):
+            if node.id == "x":
+                return x
+            if node.id in SAFE_FUNCTIONS:
+                return SAFE_FUNCTIONS[node.id]
+            raise ValueError(f"使用できない名前です: {node.id}")
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            value = convert(node.operand)
+            return value if isinstance(node.op, ast.UAdd) else -value
+        if isinstance(node, ast.BinOp):
+            left = convert(node.left)
+            right = convert(node.right)
+            operators = {
+                ast.Add: lambda: left + right,
+                ast.Sub: lambda: left - right,
+                ast.Mult: lambda: left * right,
+                ast.Div: lambda: left / right,
+                ast.Pow: lambda: left ** right,
+            }
+            for operator, operation in operators.items():
+                if isinstance(node.op, operator):
+                    return operation()
+            raise ValueError("使用できない演算子です。")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            function = SAFE_FUNCTIONS.get(node.func.id)
+            if function is None or node.keywords:
+                raise ValueError("使用できない関数呼び出しです。")
+            return function(*(convert(argument) for argument in node.args))
+        raise ValueError("使用できない式です。")
+
+    return convert(tree)
 
 if __name__ == "__main__":
     main()
