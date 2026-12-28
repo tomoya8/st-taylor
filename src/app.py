@@ -1,3 +1,4 @@
+#  SPDX-License-Identifier: MIT
 #  Copyright (c) 2025 by Tomoya Konishi
 #  All rights reserved.
 #

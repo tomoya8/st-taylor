@@ -44,3 +44,6 @@ export STREAMLIT_SERVER_ENABLE_CORS=false
 streamlit run src/app.py
 ```
 
+## License
+
+[MIT License](LICENSE)
