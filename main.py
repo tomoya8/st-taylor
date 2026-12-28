@@ -27,13 +27,22 @@ def main():
         initial_sidebar_state="auto",
         menu_items={
             'About': "## テーラー展開の可視化📈\n"
-                     "Copyright (c) 2025 by Tomoya Konishi. All rights reserved."
+                     "Copyright (c) 2025-2026 by Tomoya Konishi. All rights reserved."
         }
     )
 
     st.title("テイラー展開の可視化")
 
-    fx = st.sidebar.text_input("関数 $f(x) = $", "x * cos(x)")
+    fx = st.sidebar.text_input(
+        "関数 $f(x) = $",
+        "x * cos(x)",
+        help=(
+            "使用できる変数: `x`\n\n"
+            f"使用できる関数: {', '.join(SAFE_FUNCTIONS)}\n\n"
+            "使用できる演算子: `+`, `-`, `*`, `/`, `^`, `**`\n\n"
+            "例: `sin(x) + x^2`"
+        ),
+    )
     n = st.sidebar.number_input("テイラー展開の次数 $n = $", min_value=1, max_value=20, value=5, step=1)
     a_input = st.sidebar.number_input("展開中心 $a$ = ", value=0.0, step=0.1)
     a = sp.Rational(str(a_input))
@@ -57,6 +66,13 @@ def main():
         st.stop()
     if center_value.is_finite is False or center_value.has(sp.zoo, sp.oo, -sp.oo, sp.nan):
         st.error(f"展開中心 a={a} で関数が定義されていないため、テイラー展開できません。")
+        st.stop()
+    try:
+        is_analytic = expr.is_meromorphic(x, a)
+    except (NotImplementedError, ValueError, TypeError):
+        is_analytic = None
+    if is_analytic is False:
+        st.error(f"展開中心 a={a} の近傍で関数が解析的でないため、テイラー展開できません。")
         st.stop()
     try:
         taylor = expr.series(x, a, n + 1)
@@ -117,7 +133,7 @@ SAFE_FUNCTIONS = {
 def parse_expression(source, x):
     """Parse an arithmetic expression without evaluating arbitrary Python code."""
     try:
-        tree = ast.parse(source, mode="eval")
+        tree = ast.parse(source.replace("^", "**"), mode="eval")
     except SyntaxError as error:
         raise ValueError("構文が正しくありません。") from error
 
