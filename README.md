@@ -39,6 +39,6 @@ it is recommended to set the `STREAMLIT_SERVER_ENABLE_CORS` environment variable
 
 ```bash
 export STREAMLIT_SERVER_ENABLE_CORS=false
-streamlit run app.py
+streamlit run main.py
 ```
 
