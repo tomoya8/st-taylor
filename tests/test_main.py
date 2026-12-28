@@ -2,7 +2,7 @@ import unittest
 
 import sympy as sp
 
-from main import parse_expression
+from src.app import parse_expression
 
 
 class ParseExpressionTests(unittest.TestCase):

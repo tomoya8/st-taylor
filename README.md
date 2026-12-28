@@ -6,6 +6,8 @@ This is a Streamlit application that visualizes the approximation of functions u
 
 テイラー展開による関数の近似を可視化するためのStreamlitアプリケーションです。
 
+![テイラー展開の可視化画面](docs/images/screenshot.png)
+
 ## To setup behind reverse proxy
 
 Enable the necessary Apache modules for reverse proxying:
@@ -39,6 +41,6 @@ it is recommended to set the `STREAMLIT_SERVER_ENABLE_CORS` environment variable
 
 ```bash
 export STREAMLIT_SERVER_ENABLE_CORS=false
-streamlit run main.py
+streamlit run src/app.py
 ```
 
