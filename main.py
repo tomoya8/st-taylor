@@ -37,6 +37,11 @@ def main():
     n = st.sidebar.number_input("テイラー展開の次数 $n = $", min_value=1, max_value=20, value=5, step=1)
     a_input = st.sidebar.number_input("展開中心 $a$ = ", value=0.0, step=0.1)
     a = sp.Rational(str(a_input))
+    round_coefficients = st.sidebar.checkbox(
+        "展開式の係数を四捨五入して表示",
+        value=True,
+        disabled=(a == 0),
+    )
 
     sp.init_printing(order="rev-lex")
     x = sp.Symbol("x")
@@ -60,10 +65,10 @@ def main():
         st.stop()
 
     st.write("もとの関数:　$f(x)=" + sp.latex(expr) + "$")
-    if a != 0:
+    if a != 0 and round_coefficients:
         rounded_taylor = round_expr(taylor, 3)
         st.write("テイラー展開: $\\displaystyle\\bar{f}(x)=" + sp.latex(rounded_taylor) + "$")
-        st.warning("展開中心が $a\\ne0$ の場合、数値を四捨五入しています。")
+        st.warning("展開中心が $a\\ne0$ の場合、係数を四捨五入しています。", icon="⚠️")
     else:
         st.write("テイラー展開: $\\displaystyle\\bar{f}(x)=" + sp.latex(taylor) + "$")
 
