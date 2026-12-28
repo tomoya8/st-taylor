@@ -129,13 +129,22 @@ SAFE_FUNCTIONS = {
     )
 }
 
+MAX_EXPRESSION_LENGTH = 200
+MAX_AST_NODES = 100
+MAX_POWER = 100
+
 
 def parse_expression(source, x):
     """Parse an arithmetic expression without evaluating arbitrary Python code."""
+    if len(source) > MAX_EXPRESSION_LENGTH:
+        raise ValueError(f"関数が長すぎます（最大 {MAX_EXPRESSION_LENGTH} 文字）。")
+
     try:
         tree = ast.parse(source.replace("^", "**"), mode="eval")
-    except SyntaxError as error:
+    except (SyntaxError, RecursionError) as error:
         raise ValueError("構文が正しくありません。") from error
+    if sum(1 for _ in ast.walk(tree)) > MAX_AST_NODES:
+        raise ValueError(f"関数が複雑すぎます（最大 {MAX_AST_NODES} ノード）。")
 
     def convert(node):
         if isinstance(node, ast.Expression):
@@ -152,12 +161,17 @@ def parse_expression(source, x):
         if isinstance(node, ast.BinOp):
             left = convert(node.left)
             right = convert(node.right)
+            if isinstance(node.op, ast.Pow):
+                if right.is_number is not True:
+                    raise ValueError("べき指数には数値を指定してください。")
+                if right.is_finite is False or abs(right) > MAX_POWER:
+                    raise ValueError(f"べき指数の絶対値は {MAX_POWER} 以下にしてください。")
+                return left ** right
             operators = {
                 ast.Add: lambda: left + right,
                 ast.Sub: lambda: left - right,
                 ast.Mult: lambda: left * right,
                 ast.Div: lambda: left / right,
-                ast.Pow: lambda: left ** right,
             }
             for operator, operation in operators.items():
                 if isinstance(node.op, operator):
